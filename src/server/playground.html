@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GraphQL Playground</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #1e1e1e;
+      color: #d4d4d4;
+    }
+    .header {
+      background: #0e0e0e;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #333;
+    }
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #e535ab;
+    }
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      justify-content: center;
+    }
+    .header .url-input {
+      max-width: 300px;
+      padding: 6px 12px;
+      background: #2d2d2d;
+      border: 1px solid #444;
+      border-radius: 4px;
+      color: #d4d4d4;
+      font-size: 13px;
+    }
+    .btn {
+      padding: 8px 16px;
+      background: #e535ab;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { background: #ff4dc4; }
+    .btn.secondary {
+      background: #333;
+    }
+    .btn.secondary:hover { background: #444; }
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .pane-header {
+      padding: 8px 16px;
+      background: #252526;
+      border-bottom: 1px solid #333;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .editor-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    textarea {
+      width: 100%;
+      height: 100%;
+      resize: none;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      border: none;
+      padding: 16px;
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      outline: none;
+    }
+    textarea:focus {
+      background: #252526;
+    }
+    .response {
+      background: #1e1e1e;
+      padding: 16px;
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex: 1;
+    }
+    .response .error {
+      color: #f48771;
+    }
+    .response .data {
+      color: #89d185;
+    }
+    .response .extensions {
+      color: #569cd6;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #333;
+    }
+    .divider {
+      width: 4px;
+      background: #333;
+      cursor: col-resize;
+    }
+    .divider:hover {
+      background: #e535ab;
+    }
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #333;
+      border-top-color: #e535ab;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .tabs {
+      display: flex;
+      background: #252526;
+    }
+    .tab {
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #888;
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active {
+      color: #d4d4d4;
+      border-bottom-color: #e535ab;
+    }
+    .tab:hover {
+      color: #d4d4d4;
+    }
+    .subscription-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      background: #2d2d2d;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .subscription-status.connected {
+      color: #89d185;
+    }
+    .subscription-status.disconnected {
+      color: #f48771;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot.connected { background: #89d185; }
+    .dot.disconnected { background: #f48771; }
+    .toggle-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #888;
+    }
+    .toggle-switch input {
+      display: none;
+    }
+    .toggle-slider {
+      width: 36px;
+      height: 20px;
+      background: #333;
+      border-radius: 10px;
+      position: relative;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: #666;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: #e535ab;
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(16px);
+      background: white;
+    }
+    .panel {
+      background: #252526;
+      border-bottom: 1px solid #333;
+      padding: 12px 16px;
+      font-size: 12px;
+    }
+    .panel-title {
+      font-weight: 600;
+      color: #e535ab;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-size: 11px;
+    }
+    .panel-content {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+    .complexity-bar {
+      flex: 1;
+      min-width: 200px;
+      height: 24px;
+      background: #333;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .complexity-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4caf50, #ff9800, #f44336);
+      transition: width 0.3s;
+    }
+    .complexity-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 11px;
+      font-weight: 600;
+      color: white;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    }
+    .metric-card {
+      background: #2d2d2d;
+      padding: 8px 12px;
+      border-radius: 4px;
+      border-left: 3px solid #e535ab;
+    }
+    .metric-label {
+      color: #888;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .metric-value {
+      color: #d4d4d4;
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .hash-display {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 11px;
+      color: #569cd6;
+      background: #1e1e1e;
+      padding: 4px 8px;
+      border-radius: 3px;
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sidebar {
+      width: 280px;
+      background: #252526;
+      border-left: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-section {
+      padding: 16px;
+      border-bottom: 1px solid #333;
+    }
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #e535ab;
+      margin-bottom: 12px;
+    }
+    .sidebar-item {
+      padding: 8px 12px;
+      background: #2d2d2d;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .sidebar-item:hover {
+      background: #333;
+    }
+    .sidebar-item .cost {
+      float: right;
+      color: #569cd6;
+      font-weight: 600;
+    }
+    .sidebar-header {
+      padding: 12px 16px;
+      background: #1e1e1e;
+      border-bottom: 1px solid #333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-close {
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      font-size: 18px;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      line-height: 1;
+      border-radius: 3px;
+    }
+    .sidebar-close:hover {
+      background: #333;
+      color: #d4d4d4;
+    }
+    .open-sidebar-btn {
+      background: none;
+      border: 1px solid #444;
+      color: #888;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .open-sidebar-btn:hover {
+      background: #333;
+      color: #d4d4d4;
+    }
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>GraphQL Playground</h1>
+    <div class="header-controls">
+      <input type="text" class="url-input" value="/graphql" id="urlInput">
+      <button class="btn" id="executeBtn">▶ Play</button>
+    </div>
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <button class="open-sidebar-btn" id="openSidebarBtn">⚙ Panels</button>
+    </div>
+  </div>
+
+  <div class="panel" id="persistedQueryPanel">
+    <div class="panel-title">Persisted Query Settings</div>
+    <div class="panel-content">
+      <label class="toggle-switch">
+        <input type="checkbox" id="persistedQueryToggle">
+        <span class="toggle-slider"></span>
+        <span>Use Persisted Queries (APQ)</span>
+      </label>
+      <label class="toggle-switch">
+        <input type="checkbox" id="hashOnlyToggle">
+        <span class="toggle-slider"></span>
+        <span>Send Hash Only</span>
+      </label>
+      <div id="hashDisplay" class="hash-display" style="display: none;">Hash: not generated</div>
+    </div>
+  </div>
+
+  <div class="panel" id="complexityPanel">
+    <div class="panel-title">Query Analysis</div>
+    <div class="panel-content">
+      <div class="metric-card">
+        <div class="metric-label">Complexity</div>
+        <div class="metric-value" id="complexityValue">- / -</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Depth</div>
+        <div class="metric-value" id="depthValue">- / -</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Batched Calls</div>
+        <div class="metric-value" id="batchedCallsValue">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Saved Queries</div>
+        <div class="metric-value" id="savedQueriesValue">-</div>
+      </div>
+      <div class="complexity-bar" id="complexityBar">
+        <div class="complexity-fill" id="complexityFill" style="width: 0%;"></div>
+        <div class="complexity-text" id="complexityBarText">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="pane">
+      <div class="tabs">
+        <div class="tab active" data-tab="query">Query</div>
+        <div class="tab" data-tab="variables">Variables</div>
+        <div class="tab" data-tab="headers">Headers</div>
+      </div>
+      <div class="editor-container" id="queryEditor">
+        <textarea id="queryInput" spellcheck="false" placeholder="Write your query, mutation or subscription here..."></textarea>
+      </div>
+      <div class="editor-container" id="variablesEditor" style="display: none;">
+        <textarea id="variablesInput" spellcheck="false" placeholder='{"varName": "value"}'></textarea>
+      </div>
+      <div class="editor-container" id="headersEditor" style="display: none;">
+        <textarea id="headersInput" spellcheck="false" placeholder='{"Authorization": "Bearer token"}'></textarea>
+      </div>
+    </div>
+    <div class="divider" id="divider"></div>
+    <div class="pane">
+      <div class="pane-header">
+        <span>Response</span>
+        <span class="subscription-status disconnected" id="wsStatus">
+          <span class="dot disconnected"></span>
+          WebSocket Disconnected
+        </span>
+      </div>
+      <div class="response" id="response"></div>
+    </div>
+
+    <div class="sidebar hidden" id="sidebar">
+      <div class="sidebar-header">
+        <span style="font-weight: 600; color: #e535ab;">Query Breakdown</span>
+        <button class="sidebar-close" id="closeSidebarBtn">×</button>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">Field Complexity</div>
+        <div id="complexityBreakdown">
+          <div style="color: #666; font-size: 12px; font-style: italic;">
+            Execute a query to see complexity breakdown
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultQuery = `# Welcome to GraphQL Playground!
+#
+# Try running this query:
+query {
+  user(id: "1") {
+    name
+    posts {
+      title
+    }
+  }
+}
+
+# Or try a mutation:
+# mutation {
+#   createPost(input: { title: "New Post", content: "Hello!", authorId: "1" }) {
+#     id
+#     title
+#   }
+# }
+
+# Or subscribe to new posts:
+# subscription {
+#   newPost {
+#     id
+#     title
+#   }
+# }
+
+# Try with directives:
+# query {
+#   user(id: "1") {
+#     name
+#     email @skip(if: true)
+#   }
+# }
+`;
+
+    const queryInput = document.getElementById('queryInput');
+    const variablesInput = document.getElementById('variablesInput');
+    const headersInput = document.getElementById('headersInput');
+    const responseEl = document.getElementById('response');
+    const executeBtn = document.getElementById('executeBtn');
+    const urlInput = document.getElementById('urlInput');
+    const wsStatus = document.getElementById('wsStatus');
+    const persistedQueryToggle = document.getElementById('persistedQueryToggle');
+    const hashOnlyToggle = document.getElementById('hashOnlyToggle');
+    const hashDisplay = document.getElementById('hashDisplay');
+    const complexityValue = document.getElementById('complexityValue');
+    const depthValue = document.getElementById('depthValue');
+    const batchedCallsValue = document.getElementById('batchedCallsValue');
+    const savedQueriesValue = document.getElementById('savedQueriesValue');
+    const complexityFill = document.getElementById('complexityFill');
+    const complexityBarText = document.getElementById('complexityBarText');
+    const complexityBreakdown = document.getElementById('complexityBreakdown');
+    const sidebar = document.getElementById('sidebar');
+    const openSidebarBtn = document.getElementById('openSidebarBtn');
+    const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+
+    queryInput.value = defaultQuery;
+    variablesInput.value = '{}';
+    headersInput.value = '{}';
+
+    let ws = null;
+    let subscriptionActive = false;
+    let subscriptionId = 0;
+    let currentQueryHash = null;
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const tabName = tab.dataset.tab;
+        document.getElementById('queryEditor').style.display = tabName === 'query' ? 'block' : 'none';
+        document.getElementById('variablesEditor').style.display = tabName === 'variables' ? 'block' : 'none';
+        document.getElementById('headersEditor').style.display = tabName === 'headers' ? 'block' : 'none';
+      });
+    });
+
+    openSidebarBtn.addEventListener('click', () => {
+      sidebar.classList.remove('hidden');
+    });
+
+    closeSidebarBtn.addEventListener('click', () => {
+      sidebar.classList.add('hidden');
+    });
+
+    async function sha256(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      return hashHex;
+    }
+
+    function connectWebSocket() {
+      if (ws) {
+        ws.close();
+      }
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/graphql`;
+      ws = new WebSocket(wsUrl, 'graphql-transport-ws');
+
+      ws.onopen = () => {
+        wsStatus.className = 'subscription-status connected';
+        wsStatus.innerHTML = '<span class="dot connected"></span> WebSocket Connected';
+        ws.send(JSON.stringify({ type: 'connection_init' }));
+      };
+
+      ws.onclose = () => {
+        wsStatus.className = 'subscription-status disconnected';
+        wsStatus.innerHTML = '<span class="dot disconnected"></span> WebSocket Disconnected';
+        ws = null;
+        subscriptionActive = false;
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === 'next') {
+          appendResponse(data.payload);
+        } else if (data.type === 'error') {
+          appendResponse({ errors: data.payload });
+        } else if (data.type === 'complete') {
+          appendResponse({ message: 'Subscription completed' });
+          subscriptionActive = false;
+        }
+      };
+
+      ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+    }
+
+    function appendResponse(data) {
+      const formatted = JSON.stringify(data, null, 2);
+      const div = document.createElement('div');
+      if (data.errors) {
+        div.className = 'error';
+      } else {
+        div.className = 'data';
+      }
+      div.textContent = formatted;
+
+      if (data.extensions) {
+        const extDiv = document.createElement('div');
+        extDiv.className = 'extensions';
+        extDiv.textContent = '--- Extensions ---\n' + JSON.stringify(data.extensions, null, 2);
+        div.appendChild(extDiv);
+      }
+
+      responseEl.appendChild(div);
+      responseEl.appendChild(document.createElement('hr')).style.cssText = 'border: none; border-top: 1px solid #333; margin: 16px 0;';
+      responseEl.scrollTop = responseEl.scrollHeight;
+
+      updateMetrics(data);
+    }
+
+    function updateMetrics(data) {
+      if (data.extensions) {
+        if (data.extensions.complexity) {
+          const { total, max, breakdown } = data.extensions.complexity;
+          complexityValue.textContent = `${total} / ${max}`;
+          const percent = Math.min((total / max) * 100, 100);
+          complexityFill.style.width = percent + '%';
+          complexityBarText.textContent = Math.round(percent) + '%';
+
+          if (breakdown && breakdown.length > 0) {
+            complexityBreakdown.innerHTML = breakdown.map(item => `
+              <div class="sidebar-item">
+                <span>${item.path}</span>
+                <span class="cost">${item.cost}</span>
+              </div>
+            `).join('');
+          }
+        }
+
+        if (data.extensions.depth) {
+          depthValue.textContent = `${data.extensions.depth.actual} / ${data.extensions.depth.max}`;
+        }
+
+        if (data.extensions.metrics) {
+          batchedCallsValue.textContent = data.extensions.metrics.batched_calls || 0;
+          savedQueriesValue.textContent = data.extensions.metrics.saved_queries || 0;
+        }
+
+        if (data.extensions.persistedQuery) {
+          currentQueryHash = data.extensions.persistedQuery.hash;
+          hashDisplay.textContent = `Hash: ${currentQueryHash}`;
+          hashDisplay.style.display = 'block';
+        }
+      }
+    }
+
+    async function executeQuery() {
+      if (subscriptionActive) {
+        stopSubscription();
+        return;
+      }
+
+      const query = queryInput.value.trim();
+      const variables = parseJSON(variablesInput.value, {});
+      const headers = parseJSON(headersInput.value, {});
+
+      if (!query) {
+        responseEl.innerHTML = '<span class="error">Please enter a query</span>';
+        return;
+      }
+
+      if (query.startsWith('subscription')) {
+        executeSubscription(query, variables, headers);
+        return;
+      }
+
+      responseEl.innerHTML = '<div class="loading"></div>Executing...';
+      executeBtn.textContent = '...';
+
+      let body;
+      const usePersistedQuery = persistedQueryToggle.checked;
+      const hashOnly = hashOnlyToggle.checked;
+
+      if (usePersistedQuery) {
+        const hash = await sha256(query);
+        currentQueryHash = hash;
+        hashDisplay.textContent = `Hash: ${hash}`;
+        hashDisplay.style.display = 'block';
+
+        if (hashOnly) {
+          body = {
+            extensions: {
+              persistedQuery: {
+                sha256Hash: hash,
+                version: 1
+              }
+            },
+            variables
+          };
+        } else {
+          body = {
+            query,
+            variables,
+            extensions: {
+              persistedQuery: {
+                sha256Hash: hash,
+                version: 1
+              }
+            }
+          };
+        }
+      } else {
+        body = { query, variables };
+        hashDisplay.style.display = 'none';
+      }
+
+      fetch(urlInput.value, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      })
+        .then(res => {
+          const remaining = res.headers.get('X-RateLimit-Remaining');
+          const limit = res.headers.get('X-RateLimit-Limit');
+          return res.json().then(data => ({ data, remaining, limit }));
+        })
+        .then(({ data, remaining, limit }) => {
+          responseEl.innerHTML = '';
+          appendResponse(data);
+          executeBtn.textContent = '▶ Play';
+        })
+        .catch(error => {
+          responseEl.innerHTML = `<span class="error">Error: ${error.message}</span>`;
+          executeBtn.textContent = '▶ Play';
+        });
+    }
+
+    function executeSubscription(query, variables, headers) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        connectWebSocket();
+        setTimeout(() => executeSubscription(query, variables, headers), 500);
+        return;
+      }
+
+      subscriptionId++;
+      subscriptionActive = true;
+      executeBtn.textContent = '■ Stop';
+      responseEl.innerHTML = '<div class="loading"></div>Subscribing...';
+
+      ws.send(JSON.stringify({
+        type: 'subscribe',
+        id: String(subscriptionId),
+        payload: { query, variables }
+      }));
+    }
+
+    function stopSubscription() {
+      if (ws && ws.readyState === WebSocket.OPEN && subscriptionId) {
+        ws.send(JSON.stringify({
+          type: 'complete',
+          id: String(subscriptionId)
+        }));
+      }
+      subscriptionActive = false;
+      executeBtn.textContent = '▶ Play';
+    }
+
+    function parseJSON(str, fallback) {
+      try {
+        return JSON.parse(str) || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    executeBtn.addEventListener('click', executeQuery);
+
+    queryInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        executeQuery();
+      }
+    });
+
+    variablesInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        executeQuery();
+      }
+    });
+
+    connectWebSocket();
+  </script>
+</body>
+</html>
